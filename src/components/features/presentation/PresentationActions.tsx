@@ -2,13 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FiPlus } from "react-icons/fi";
+import { FiPlus, FiUploadCloud } from "react-icons/fi";
 import { showSuccessAlert } from "@/components/ui/alerts/Alerts";
 import Button from "@/components/ui/buttons/Button";
 import { useAuth } from "@/components/features/auth/AuthProvider";
 import { CategoryManageButton } from "@/components/features/category/CategoryManageButton";
 import type { CategoryOption, CategoryRow } from "@/types/category";
 import { PresentationFormModal } from "./PresentationFormModal";
+import { PresentationBulkImportModal } from "./PresentationBulkImportModal";
 
 interface PresentationActionsProps {
   nextSequence: number;
@@ -25,6 +26,7 @@ export function PresentationActions({
   const { user } = useAuth();
   const [, startRefresh] = useTransition();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isBulkOpen, setIsBulkOpen] = useState(false);
 
   if (user?.role !== "admin") {
     return null;
@@ -40,7 +42,28 @@ export function PresentationActions({
         New Presentation
       </Button>
 
+      <Button
+        icon={<FiUploadCloud className="h-4 w-4" />}
+        variant="secondary"
+        onClick={() => setIsBulkOpen(true)}
+        className="w-full whitespace-nowrap sm:w-auto max-sm:text-xs max-sm:px-2 max-sm:gap-1.5"
+      >
+        Bulk JSON
+      </Button>
+
       <CategoryManageButton kind="presentation" categories={categoryRows} />
+
+      {isBulkOpen && (
+        <PresentationBulkImportModal
+          categories={categories}
+          onClose={() => setIsBulkOpen(false)}
+          onSaved={(message) => {
+            setIsBulkOpen(false);
+            showSuccessAlert(message);
+            startRefresh(() => router.refresh());
+          }}
+        />
+      )}
 
       {isCreateOpen && (
         <PresentationFormModal
