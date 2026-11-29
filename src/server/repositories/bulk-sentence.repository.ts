@@ -20,7 +20,8 @@ function toAlternateRows(alternates: string[]) {
 
 /**
  * Creates multiple sentence records transactionally.
- * Generates unique slugs for each item and creates relational alternate children.
+ * Slugs are resolved BEFORE entering the transaction using pre-fetched existing slugs,
+ * avoiding per-item DB roundtrips and transaction timeout (P2028).
  */
 export async function createBulkSentenceRecords(items: BulkSentenceCreateData[]) {
   const existingSlugs = new Set(
@@ -31,44 +32,46 @@ export async function createBulkSentenceRecords(items: BulkSentenceCreateData[])
     ).map((s) => s.slug),
   );
 
-  return prisma.$transaction(async (tx) => {
-    const created = [];
+  // Compute all slugs upfront outside the interactive transaction
+  const itemsWithSlugs: Array<BulkSentenceCreateData & { slug: string }> = [];
+  for (const item of items) {
+    const slug = await resolveSlug(item.text, async (candidate) => {
+      return existingSlugs.has(candidate);
+    });
+    existingSlugs.add(slug);
+    itemsWithSlugs.push({ ...item, slug });
+  }
 
-    for (const item of items) {
-      const slug = await resolveSlug(item.text, async (candidate) => {
-        if (existingSlugs.has(candidate)) return true;
-        const found = await tx.sentence.findUnique({
-          where: { slug: candidate },
-          select: { id: true },
+  return prisma.$transaction(
+    async (tx) => {
+      const created = [];
+      for (const item of itemsWithSlugs) {
+        const record = await tx.sentence.create({
+          data: {
+            text: item.text,
+            slug: item.slug,
+            meaning: item.meaning,
+            whenToUse: item.whenToUse,
+            categoryId: item.categoryId,
+            sequence: item.sequence,
+            isPublished: item.isPublished,
+            alternates: { create: toAlternateRows(item.alternates) },
+          },
+          select: {
+            id: true,
+            text: true,
+            slug: true,
+            sequence: true,
+            categoryId: true,
+          },
         });
-        return found !== null;
-      });
-
-      existingSlugs.add(slug);
-
-      const record = await tx.sentence.create({
-        data: {
-          text: item.text,
-          slug,
-          meaning: item.meaning,
-          whenToUse: item.whenToUse,
-          categoryId: item.categoryId,
-          sequence: item.sequence,
-          isPublished: item.isPublished,
-          alternates: { create: toAlternateRows(item.alternates) },
-        },
-        select: {
-          id: true,
-          text: true,
-          slug: true,
-          sequence: true,
-          categoryId: true,
-        },
-      });
-
-      created.push(record);
-    }
-
-    return created;
-  });
+        created.push(record);
+      }
+      return created;
+    },
+    {
+      maxWait: 10000,
+      timeout: 30000,
+    },
+  );
 }

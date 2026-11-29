@@ -28,45 +28,46 @@ export async function createBulkConversationRecords(items: BulkConversationCreat
     ).map((c) => c.slug),
   );
 
-  return prisma.$transaction(async (tx) => {
-    const created = [];
+  const itemsWithSlugs: Array<BulkConversationCreateData & { slug: string }> = [];
+  for (const item of items) {
+    const slug = await resolveSlug(item.title, async (candidate) => {
+      return existingSlugs.has(candidate);
+    });
+    existingSlugs.add(slug);
+    itemsWithSlugs.push({ ...item, slug });
+  }
 
-    for (const item of items) {
-      const slug = await resolveSlug(item.title, async (candidate) => {
-        if (existingSlugs.has(candidate)) return true;
-        const found = await tx.conversation.findUnique({
-          where: { slug: candidate },
-          select: { id: true },
+  return prisma.$transaction(
+    async (tx) => {
+      const created = [];
+      for (const item of itemsWithSlugs) {
+        const record = await tx.conversation.create({
+          data: {
+            title: item.title,
+            slug: item.slug,
+            speaker1: item.speaker1,
+            speaker2: item.speaker2,
+            description: item.description,
+            categoryId: item.categoryId,
+            sequence: item.sequence,
+            isPublished: item.isPublished,
+            lines: { create: toLineRows(item.lines) },
+          },
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            sequence: true,
+            categoryId: true,
+          },
         });
-        return found !== null;
-      });
-
-      existingSlugs.add(slug);
-
-      const record = await tx.conversation.create({
-        data: {
-          title: item.title,
-          slug,
-          speaker1: item.speaker1,
-          speaker2: item.speaker2,
-          description: item.description,
-          categoryId: item.categoryId,
-          sequence: item.sequence,
-          isPublished: item.isPublished,
-          lines: { create: toLineRows(item.lines) },
-        },
-        select: {
-          id: true,
-          title: true,
-          slug: true,
-          sequence: true,
-          categoryId: true,
-        },
-      });
-
-      created.push(record);
-    }
-
-    return created;
-  });
+        created.push(record);
+      }
+      return created;
+    },
+    {
+      maxWait: 10000,
+      timeout: 30000,
+    },
+  );
 }

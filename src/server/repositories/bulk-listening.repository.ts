@@ -22,41 +22,42 @@ export async function createBulkListeningRecords(items: BulkListeningCreateData[
     ).map((l) => l.slug),
   );
 
-  return prisma.$transaction(async (tx) => {
-    const created = [];
+  const itemsWithSlugs: Array<BulkListeningCreateData & { slug: string }> = [];
+  for (const item of items) {
+    const slug = await resolveSlug(item.title, async (candidate) => {
+      return existingSlugs.has(candidate);
+    });
+    existingSlugs.add(slug);
+    itemsWithSlugs.push({ ...item, slug });
+  }
 
-    for (const item of items) {
-      const slug = await resolveSlug(item.title, async (candidate) => {
-        if (existingSlugs.has(candidate)) return true;
-        const found = await tx.listening.findUnique({
-          where: { slug: candidate },
-          select: { id: true },
+  return prisma.$transaction(
+    async (tx) => {
+      const created = [];
+      for (const item of itemsWithSlugs) {
+        const record = await tx.listening.create({
+          data: {
+            title: item.title,
+            slug: item.slug,
+            categoryId: item.categoryId,
+            sequence: item.sequence,
+            isPublished: item.isPublished,
+            items: { create: toItemRows(item.items) },
+          },
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            sequence: true,
+          },
         });
-        return found !== null;
-      });
-
-      existingSlugs.add(slug);
-
-      const record = await tx.listening.create({
-        data: {
-          title: item.title,
-          slug,
-          categoryId: item.categoryId,
-          sequence: item.sequence,
-          isPublished: item.isPublished,
-          items: { create: toItemRows(item.items) },
-        },
-        select: {
-          id: true,
-          title: true,
-          slug: true,
-          sequence: true,
-        },
-      });
-
-      created.push(record);
-    }
-
-    return created;
-  });
+        created.push(record);
+      }
+      return created;
+    },
+    {
+      maxWait: 10000,
+      timeout: 30000,
+    },
+  );
 }

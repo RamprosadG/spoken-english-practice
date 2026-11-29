@@ -30,7 +30,8 @@ function toRelatedWordRows(words: BulkRelatedWordData[]) {
 
 /**
  * Creates multiple vocabulary records transactionally.
- * Generates unique slugs for each item and creates relational synonym/antonym children.
+ * Slugs are resolved BEFORE entering the transaction using pre-fetched existing slugs,
+ * avoiding per-item DB roundtrips and transaction timeout (P2028).
  */
 export async function createBulkVocabularyRecords(items: BulkVocabularyCreateData[]) {
   const existingSlugs = new Set(
@@ -41,47 +42,48 @@ export async function createBulkVocabularyRecords(items: BulkVocabularyCreateDat
     ).map((v) => v.slug),
   );
 
-  return prisma.$transaction(async (tx) => {
-    const created = [];
+  const itemsWithSlugs: Array<BulkVocabularyCreateData & { slug: string }> = [];
+  for (const item of items) {
+    const slug = await resolveSlug(item.text, async (candidate) => {
+      return existingSlugs.has(candidate);
+    });
+    existingSlugs.add(slug);
+    itemsWithSlugs.push({ ...item, slug });
+  }
 
-    for (const item of items) {
-      const slug = await resolveSlug(item.text, async (candidate) => {
-        if (existingSlugs.has(candidate)) return true;
-        const found = await tx.vocabulary.findUnique({
-          where: { slug: candidate },
-          select: { id: true },
+  return prisma.$transaction(
+    async (tx) => {
+      const created = [];
+      for (const item of itemsWithSlugs) {
+        const record = await tx.vocabulary.create({
+          data: {
+            text: item.text,
+            slug: item.slug,
+            meaning: item.meaning,
+            sentence: item.sentence,
+            sentenceMeaning: item.sentenceMeaning,
+            categoryId: item.categoryId,
+            sequence: item.sequence,
+            isPublished: item.isPublished,
+            partsOfSpeech: item.partsOfSpeech,
+            synonyms: { create: toRelatedWordRows(item.synonyms) },
+            antonyms: { create: toRelatedWordRows(item.antonyms) },
+          },
+          select: {
+            id: true,
+            text: true,
+            slug: true,
+            sequence: true,
+            categoryId: true,
+          },
         });
-        return found !== null;
-      });
-
-      existingSlugs.add(slug);
-
-      const record = await tx.vocabulary.create({
-        data: {
-          text: item.text,
-          slug,
-          meaning: item.meaning,
-          sentence: item.sentence,
-          sentenceMeaning: item.sentenceMeaning,
-          categoryId: item.categoryId,
-          sequence: item.sequence,
-          isPublished: item.isPublished,
-          partsOfSpeech: item.partsOfSpeech,
-          synonyms: { create: toRelatedWordRows(item.synonyms) },
-          antonyms: { create: toRelatedWordRows(item.antonyms) },
-        },
-        select: {
-          id: true,
-          text: true,
-          slug: true,
-          sequence: true,
-          categoryId: true,
-        },
-      });
-
-      created.push(record);
-    }
-
-    return created;
-  });
+        created.push(record);
+      }
+      return created;
+    },
+    {
+      maxWait: 10000,
+      timeout: 30000,
+    },
+  );
 }

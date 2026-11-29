@@ -12,30 +12,36 @@ export interface BulkQuestionCreateData {
 }
 
 export async function createBulkQuestionRecords(items: BulkQuestionCreateData[]) {
-  return prisma.$transaction(async (tx) => {
-    const created = [];
+  return prisma.$transaction(
+    async (tx) => {
+      const created = [];
 
-    for (const item of items) {
-      const record = await tx.question.create({
-        data: {
-          question: item.question,
-          answer: item.answer,
-          difficulty: item.difficulty,
-          categoryId: item.categoryId,
-          topicId: item.topicId,
-          sequence: item.sequence,
-          isPublished: item.isPublished,
-        },
-        select: {
-          id: true,
-          question: true,
-          sequence: true,
-        },
-      });
+      for (const item of items) {
+        const record = await tx.question.create({
+          data: {
+            question: item.question,
+            answer: item.answer,
+            difficulty: item.difficulty,
+            categoryId: item.categoryId,
+            topicId: item.topicId,
+            sequence: item.sequence,
+            isPublished: item.isPublished,
+          },
+          select: {
+            id: true,
+            question: true,
+            sequence: true,
+          },
+        });
 
-      created.push(record);
-    }
+        created.push(record);
+      }
 
-    return created;
-  });
+      return created;
+    },
+    {
+      maxWait: 10000,
+      timeout: 30000,
+    },
+  );
 }
