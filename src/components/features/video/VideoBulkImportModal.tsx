@@ -228,21 +228,24 @@ export function VideoBulkImportModal({
           </div>
         )}
 
-        <div className="flex justify-end gap-3 pt-2 border-t border-gray-200">
+        <div className="flex items-center gap-3 pt-2">
           <Button
             type="button"
-            variant="ghost"
+            variant="secondary"
             onClick={onClose}
             disabled={isSubmitting}
+            className="w-full max-sm:px-2 max-sm:gap-1.5 max-sm:text-xs"
           >
             Cancel
           </Button>
           <Button
             type="submit"
             disabled={isSubmitting}
+            isLoading={isSubmitting}
             icon={<FiUploadCloud className="w-4 h-4" />}
+            className="w-full max-sm:px-2 max-sm:gap-1.5 max-sm:text-xs"
           >
-            {isSubmitting ? "Importing..." : "Import JSON Data"}
+            {isSubmitting ? "Importing Data..." : `Submit ${activeTab === "video" ? "Video" : "Category"} JSON`}
           </Button>
         </div>
       </form>
