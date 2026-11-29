@@ -2,13 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FiPlus } from "react-icons/fi";
+import { FiPlus, FiUploadCloud } from "react-icons/fi";
 import { showSuccessAlert } from "@/components/ui/alerts/Alerts";
 import Button from "@/components/ui/buttons/Button";
 import { useAuth } from "@/components/features/auth/AuthProvider";
 import { CategoryManageButton } from "@/components/features/category/CategoryManageButton";
 import type { CategoryOption, CategoryRow } from "@/types/category";
 import { QuestionFormModal } from "./QuestionFormModal";
+import { QuestionBulkImportModal } from "./QuestionBulkImportModal";
 
 interface QuestionActionsProps {
   nextSequence: number;
@@ -29,6 +30,7 @@ export function QuestionActions({
   const { user } = useAuth();
   const [, startRefresh] = useTransition();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isBulkOpen, setIsBulkOpen] = useState(false);
 
   if (user?.role !== "admin") {
     return null;
@@ -36,17 +38,28 @@ export function QuestionActions({
 
   return (
     <>
-      <Button
-        icon={<FiPlus className="h-4 w-4" />}
-        onClick={() => setIsCreateOpen(true)}
-        className="w-full whitespace-nowrap sm:w-auto max-sm:text-xs max-sm:px-2 max-sm:gap-1.5"
-      >
-        New Question
-      </Button>
+      <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:items-center sm:gap-3 sm:w-auto">
+        <Button
+          icon={<FiPlus className="h-4 w-4" />}
+          onClick={() => setIsCreateOpen(true)}
+          className="w-full whitespace-nowrap sm:w-auto max-sm:text-xs max-sm:px-2 max-sm:gap-1.5"
+        >
+          New Question
+        </Button>
 
-      <CategoryManageButton kind="question" categories={categoryRows} />
+        <Button
+          icon={<FiUploadCloud className="h-4 w-4" />}
+          variant="secondary"
+          onClick={() => setIsBulkOpen(true)}
+          className="w-full whitespace-nowrap sm:w-auto max-sm:text-xs max-sm:px-2 max-sm:gap-1.5"
+        >
+          Bulk JSON
+        </Button>
 
-      <CategoryManageButton kind="topic" categories={topicRows} />
+        <CategoryManageButton kind="question" categories={categoryRows} />
+
+        <CategoryManageButton kind="topic" categories={topicRows} />
+      </div>
 
       {isCreateOpen && (
         <QuestionFormModal
@@ -60,6 +73,19 @@ export function QuestionActions({
             showSuccessAlert(message);
             // The library is a server read, so refetch instead of patching
             // local state.
+            startRefresh(() => router.refresh());
+          }}
+        />
+      )}
+
+      {isBulkOpen && (
+        <QuestionBulkImportModal
+          categories={categories}
+          topics={topics}
+          onClose={() => setIsBulkOpen(false)}
+          onSaved={(message) => {
+            setIsBulkOpen(false);
+            showSuccessAlert(message);
             startRefresh(() => router.refresh());
           }}
         />
