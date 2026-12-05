@@ -23,7 +23,7 @@ export function AppLayoutShell({ children }: { children: React.ReactNode }) {
 
         {/* Scrollable Main Viewport (offset by --app-nav-height, the height of the fixed header) */}
         <main className="flex-1 flex flex-col pt-[var(--app-nav-height)]">
-          <div className="flex-1 p-6 md:p-8 w-full">{children}</div>
+          <div className="flex-1 p-2 lg:p-4 w-full">{children}</div>
           <Footer />
         </main>
       </div>

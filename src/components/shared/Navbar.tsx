@@ -20,11 +20,11 @@ export function Navbar({ onOpenSidebar, onClose }: NavbarProps) {
     <>
       <header className="fixed top-0 z-30 bg-white shadow-md hover:shadow-lg left-0 right-0 transition-all duration-300">
         <div className="flex items-center h-[var(--app-nav-height)] lg:pl-72">
-          <div className="flex items-center justify-between w-full px-4 lg:px-6">
+          <div className="flex items-center justify-between w-full px-2 lg:px-4">
             <div className="flex items-center gap-2">
               <button
                 onClick={onOpenSidebar}
-                className="lg:hidden p-2 rounded-md text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+                className="lg:hidden rounded-md text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
                 aria-label="Open Menu"
               >
                 <FiMenu className="w-6 h-6" />
@@ -35,9 +35,9 @@ export function Navbar({ onOpenSidebar, onClose }: NavbarProps) {
                   alt=""
                   width={32}
                   height={32}
-                  className="h-8 w-8 rounded-lg object-cover mr-3 shadow-xs"
+                  className="h-6 w-6 rounded-lg object-cover mr-2 shadow-xs"
                 />
-                <h1 className="text-lg font-bold text-slate-900">Spoken English</h1>
+                <h1 className="text-md font-bold text-slate-900">Spoken English</h1>
               </Link>
             </div>
 

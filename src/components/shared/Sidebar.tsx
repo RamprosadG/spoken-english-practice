@@ -85,7 +85,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
               }`}
             >
               <Icon
-                className={`w-5 h-5 ${
+                className={`w-5 md:h-5 ${
                   isActive ? "text-indigo-600" : "text-gray-600"
                 }`}
               />
@@ -102,7 +102,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   return (
     <>
       {/* Desktop Sidebar (Fixed left, w-72 so the long labels fit, no minimize/maximize toggle button) */}
-      <aside className="hidden lg:flex flex-col bg-white border-r pl-6 pr-4 border-gray-200 drop-shadow-xl hover:drop-shadow-2xl fixed top-0 h-screen z-40 left-0 w-72">
+      <aside className="hidden lg:flex flex-col bg-white border-r px-4 border-gray-200 drop-shadow-xl hover:drop-shadow-2xl fixed top-0 h-screen z-40 left-0 w-72">
         {/* Brand / Title Header */}
         <div className="flex items-center h-16 border-b border-gray-100 shrink-0">
           <Link
@@ -139,12 +139,12 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
       {/* Mobile Drawer Sidebar */}
       <aside
-        className={`lg:hidden fixed inset-y-0 left-0 z-40 w-64 px-4 bg-white border-r border-gray-200 drop-shadow-xl transform transition-transform duration-300 ease-in-out flex flex-col ${
+        className={`lg:hidden fixed inset-y-0 left-0 z-40 w-64 px-2 bg-white border-r border-gray-200 drop-shadow-xl transform transition-transform duration-300 ease-in-out flex flex-col ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="flex items-center justify-between h-16 border-b border-gray-100 shrink-0">
-            <h1 className="text-lg font-bold text-slate-900">Menu</h1>
+            <h1 className="text-md font-bold text-slate-900">Menu</h1>
           <button
             onClick={onClose}
             className="p-2 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
